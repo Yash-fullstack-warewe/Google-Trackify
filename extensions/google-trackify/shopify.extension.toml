@@ -1,0 +1,31 @@
+name = "Google Trackify"
+type = "web_pixel_extension"
+uid = "de0d323e-1462-2674-4a28-5bea5c8c84177c19dc46"
+
+runtime_context = "strict"
+
+[customer_privacy]
+analytics = true
+marketing = true
+preferences = false
+sale_of_data = "enabled"
+
+[settings]
+type = "object"
+
+[settings.fields.appUrl]
+name = "App URL"
+description = "Your Google Trackify app URL"
+type = "single_line_text_field"
+validations = [{ name = "min", value = "1" }]
+
+[settings.fields.accountID]
+name = "Google Ads Account ID"
+description = "Your Google Ads account ID (e.g., 123-456-7890)"
+type = "single_line_text_field"
+validations = [{ name = "min", value = "1" }]
+
+[settings.fields.developerToken]
+name = "Google Developer Token"
+description = "Your Google Ads API developer token"
+type = "single_line_text_field"

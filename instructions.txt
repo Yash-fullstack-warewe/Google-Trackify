@@ -1,0 +1,8 @@
+- keep convo to compact and minimal
+- we will move slowly step by step
+- ask for the files you need to see to understand current working and flow
+- tell me your exact compactly afterwards
+- give one code at a time and wait for my confirmation about there being no errors
+- give complete code file unless i explicitly ask you to give me only certain part of it
+
+-alright so here's what we gonna do give me complete current project folder structure, explain in complete detail what our app does till now and what it's supposed to do ultimately then explain in clear and in depth procedural details

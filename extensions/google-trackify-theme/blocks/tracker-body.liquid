@@ -1,0 +1,28 @@
+{% comment %}
+  Google Trackify - GTM noscript fallback
+  Target: body (immediately after opening body tag)
+{% endcomment %}
+
+{% schema %}
+{
+  "name": "Google Trackify Body",
+  "target": "body",
+  "settings": []
+}
+{% endschema %}
+
+{% assign trackify_enabled = shop.metafields.google_trackify.enabled %}
+{% assign trackify_gtm_id = shop.metafields.google_trackify.gtm_container_id %}
+
+{% if trackify_enabled == "true" and trackify_gtm_id != blank %}
+  <!-- Google Tag Manager (noscript) — injected by Google Trackify -->
+  <noscript>
+    <iframe
+      src="https://www.googletagmanager.com/ns.html?id={{ trackify_gtm_id }}"
+      height="0"
+      width="0"
+      style="display:none;visibility:hidden">
+    </iframe>
+  </noscript>
+  <!-- End Google Tag Manager (noscript) -->
+{% endif %}

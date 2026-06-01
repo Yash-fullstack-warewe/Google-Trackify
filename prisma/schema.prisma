@@ -1,0 +1,223 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:dev.sqlite"
+}
+
+// ─────────────────────────────────────────────
+// Shopify session (managed by Shopify SDK)
+// ─────────────────────────────────────────────
+model Session {
+  id                  String    @id
+  shop                String
+  state               String
+  isOnline            Boolean   @default(false)
+  scope               String?
+  expires             DateTime?
+  accessToken         String
+  userId              BigInt?
+  firstName           String?
+  lastName            String?
+  email               String?
+  accountOwner        Boolean   @default(false)
+  locale              String?
+  collaborator        Boolean?  @default(false)
+  emailVerified       Boolean?  @default(false)
+  refreshToken        String?
+  refreshTokenExpires DateTime?
+}
+
+// ─────────────────────────────────────────────
+// Core shop record — everything hangs off this
+// ─────────────────────────────────────────────
+model Shop {
+  id               String            @id @default(cuid())
+  domain           String            @unique
+  installedAt      DateTime          @default(now())
+  isActive         Boolean           @default(true)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  googleConnection GoogleConnection?
+  trackingConfig   TrackingConfig?
+  clickSessions    ClickSession[]
+  eventLogs        EventLog[]
+  conversionLogs   ConversionLog[]
+  markets          Market[]
+  userPlan         UserPlan?
+}
+
+// ─────────────────────────────────────────────
+// Google OAuth tokens + selected Ads account
+// ─────────────────────────────────────────────
+model GoogleConnection {
+  id                  String   @id @default(cuid())
+  shop                Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shopId              String   @unique
+  accessToken         String
+  refreshToken        String
+  expiresAt           DateTime
+  selectedAccountId   String?
+  selectedAccountName String?
+  userEmail           String?
+  userName            String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+// ─────────────────────────────────────────────
+// Per-shop tracking preferences
+// Set during onboarding Step 3 and editable later
+// ─────────────────────────────────────────────
+model TrackingConfig {
+  id        String  @id @default(cuid())
+  shop      Shop    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shopId    String  @unique
+
+  // GTM
+  gtmContainerId    String?   // "GTM-XXXXXXX"
+
+  // GA4
+  ga4PropertyId     String?   // "properties/123456789"
+  ga4MeasurementId  String?   // "G-XXXXXXXX"
+  ga4DataStreamId   String?   // "properties/123/dataStreams/456"
+  ga4ApiSecret      String?   // auto-created Measurement Protocol secret
+
+  // Existing fields
+  googleAdsEvents    String  @default("[]")
+  remarketingEvents  String  @default("[]")
+  ga4Events          String  @default("[]")
+  actionOptimization Boolean @default(false)
+  productIdentifier  String  @default("shopify_market_id")
+  conversionValue    String  @default("total")
+  includeShipping    Boolean @default(true)
+  includeTaxes       Boolean @default(true)
+  includeDiscount    Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ─────────────────────────────────────────────
+// GCLID sessions — theme extension writes GCLID
+// on landing, web pixel attaches sessionId to events.
+// Webhook matches purchase to GCLID via email.
+// ─────────────────────────────────────────────
+model ClickSession {
+  id        String   @id @default(cuid())
+  shop      Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shopId    String
+  sessionId String   @unique   // random ID set by theme extension in localStorage
+  gclid     String?
+  gbraid    String?
+  wbraid    String?
+  email     String?            // captured at begin_checkout, used for webhook matching
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([shopId])
+  @@index([sessionId])
+  @@index([email])             // fast lookup by email when webhook fires
+}
+
+// ─────────────────────────────────────────────
+// All funnel events from the web pixel
+// (page_view, view_item, add_to_cart, begin_checkout)
+// Purchases are NOT stored here — they go to ConversionLog
+// ─────────────────────────────────────────────
+model EventLog {
+  id        String   @id @default(cuid())
+  shop      Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shopId    String
+
+  // Event identity
+  eventName String   // "page_view" | "view_item" | "add_to_cart" | "begin_checkout"
+  sessionId String?
+  gclid     String?
+
+  // Value fields (only populated for cart/checkout events)
+  value     Float?
+  currency  String?
+  metadata  String?
+
+  createdAt DateTime @default(now())
+
+  @@index([shopId])
+  @@index([shopId, eventName])
+  @@index([shopId, createdAt])
+}
+
+// ─────────────────────────────────────────────
+// Purchase conversions — created by webhook,
+// updated after Google Ads API upload attempt
+// ─────────────────────────────────────────────
+model ConversionLog {
+  id           String    @id @default(cuid())
+  shop         Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shopId       String
+
+  // Order data from Shopify webhook
+  orderId      String?
+  orderName    String?   // e.g. "#1001"
+  email        String?
+
+  // Attribution
+  gclid        String?
+  sessionId    String?
+
+  // Conversion value
+  value        Float?
+  currency     String    @default("USD")
+  status       String    @default("pending")
+  errorDetails String?
+  sentAt       DateTime?
+  rawPayload   String?
+
+  createdAt    DateTime  @default(now())
+
+  @@index([shopId])
+  @@index([shopId, status])
+  @@index([orderId])
+  @@index([email])
+}
+
+// ─────────────────────────────────────────────
+// Markets — per-region tracking IDs
+// Each market can override GA4 / GTM / Google Ads IDs
+// ─────────────────────────────────────────────
+model Market {
+  id                  String   @id @default(cuid())
+  shop                Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shopId              String
+  name                String     
+  status              String   @default("draft")
+  ga4MeasurementId    String?
+  gtmAccountId        String?
+  googleAdsAccountId  String?
+  googleRemarketingId String?
+  inheritDefaults     Boolean  @default(true)
+  serverSideTracking  Boolean  @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([shopId])
+}
+
+// ─────────────────────────────────────────────
+// Subscription plan
+// ─────────────────────────────────────────────
+model UserPlan {
+  id           String   @id @default(cuid())
+  shop         String   @unique
+  planName     String   // "free" | "professional" | "enterprise"
+  status       String   // "active" | "cancelled" | "trialing"
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  shopRelation Shop?    @relation(fields: [shop], references: [domain])
+}

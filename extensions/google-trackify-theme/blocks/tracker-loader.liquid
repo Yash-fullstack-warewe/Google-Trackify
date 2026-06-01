@@ -1,0 +1,52 @@
+{% comment %}
+  Google Trackify - Theme Extension
+  Version: 1.1.0 — Added GTM injection
+{% endcomment %}
+
+{% schema %}
+{
+  "name": "Google Trackify Tracker",
+  "target": "head",
+  "settings": []
+}
+{% endschema %}
+
+{% assign trackify_enabled = shop.metafields.google_trackify.enabled %}
+{% assign trackify_app_url = shop.metafields.google_trackify.app_url %}
+{% assign trackify_gtm_id = shop.metafields.google_trackify.gtm_container_id %}
+{% assign trackify_ga4_id = shop.metafields.google_trackify.ga4_measurement_id %}
+
+{% if trackify_enabled == "true" %}
+
+  {% if trackify_gtm_id != blank %}
+    <!-- Google Tag Manager — injected by Google Trackify -->
+    <script>
+      (function(w,d,s,l,i){
+        w[l]=w[l]||[];
+        w[l].push({'gtm.start': new Date().getTime(), event:'gtm.js'});
+        var f=d.getElementsByTagName(s)[0],
+            j=d.createElement(s),
+            dl=l!='dataLayer'?'&l='+l:'';
+        j.async=true;
+        j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;
+        f.parentNode.insertBefore(j,f);
+      })(window,document,'script','dataLayer','{{ trackify_gtm_id }}');
+    </script>
+    <!-- End Google Tag Manager -->
+  {% endif %}
+
+  <script>
+    window.GOOGLE_TRACKIFY_CONFIG = {
+      enabled: true,
+      appUrl: {{ trackify_app_url | json }},
+      gtmContainerId: {{ trackify_gtm_id | default: '' | json }},
+      ga4MeasurementId: {{ trackify_ga4_id | default: '' | json }},
+    };
+    window.dispatchEvent(new CustomEvent('google-trackify-ready', {
+      detail: { config: window.GOOGLE_TRACKIFY_CONFIG }
+    }));
+  </script>
+
+  <script src="{{ 'tracker.js' | asset_url }}" defer></script>
+
+{% endif %}
